@@ -1,4 +1,11 @@
-# Badanie możliwości wykorzystania metod regularyzacji osadzeń w procesie destylacji wiedzy
+# Embedding Regularization Methods in Knowledge Distillation / Metody regularyzacji osadzeń w destylacji wiedzy
+
+**Language / Język:** [Polski](#polski) | [English](#english)
+
+---
+
+<a name="polski"></a>
+# Polski
 
 Repozytorium zawiera kluczowe skrypty eksperymentalne oraz wyniki pracy magisterskiej
 inż. Krzysztofa Budzyńskiego (promotor: dr inż. Grzegorz Sarwas, Warsaw University of
@@ -20,7 +27,7 @@ repo/
 ├── student_eval.py       # Ewaluacja ucznia: k-NN + sonda liniowa (backbone/proj)
 ├── utils/                # Pomocnicze moduły (losses, regularisations, models, data)
 ├── test_repo_scripts.py  # Testy weryfikacyjne (syntetyczne, bez GPU)
-├── README.md             # Ten plik
+├── README.md             # Ten plik (PL + EN)
 └── results/              # Wyniki eksperymentów + skrypty bash + linear_probe.py
     ├── eval_summary_best_hash.csv   # podsumowanie (mean/std/CI95 per konfiguracja)
     ├── eval_raw_best_hash.csv       # surowe wyniki per seed
@@ -170,7 +177,7 @@ klasy. SIGReg i ArcFace skutecznie przeciwdziałają temu zjawisku.
 
 ## Kluczowe wnioski pracy
 
-1. **Regularyzacja osadzeń during dostrajania nauczyciela** jest konieczna — bez niej
+1. **Regularyzacja osadzeń podczas dostrajania nauczyciela** jest konieczna — bez niej
    przestrzeń reprezentacji ulega degeneracji (PCA-99% spada z 83.1% do 18.2%).
 
 2. **SIGReg** jest najlepszą metodą niewymagającą etykiet podczas dostrajania
@@ -274,3 +281,282 @@ W trakcie przygotowywania repozytorium naprawiono następujące błędy:
 
 Praca magisterska, Warsaw University of Technology, 2026.
 Promotor: dr inż. Grzegorz Sarwas.
+
+---
+
+<a name="english"></a>
+# English
+
+This repository contains the key experimental scripts and results of the master's thesis
+by M.Sc. Krzysztof Budzyński (supervisor: Dr. Eng. Grzegorz Sarwas, Warsaw University of
+Technology, 2026).
+
+The thesis investigates the use of embedding regularization methods in the knowledge
+distillation process between a vision-transformer teacher model (DINOv3 ViT-S) and
+CNN student models (ResNet50, MobileNetV3-Small). Experiments were conducted on the RP2K
+dataset in the fine-grained classification task of retail shelf products (SKU).
+
+## Repository structure
+
+```
+repo/
+├── dino_finetune.py      # DINOv3 ViT-S fine-tuning (DINO + SIGReg/VICReg/ArcFace)
+├── distill.py            # Knowledge distillation: teacher (ViT) → student (CNN)
+├── knn_probe_eval.py     # Encoder evaluation: k-NN + linear probe
+├── student_eval.py       # Student evaluation: k-NN + linear probe (backbone/proj)
+├── utils/                # Helper modules (losses, regularisations, models, data)
+├── test_repo_scripts.py  # Verification tests (synthetic, no GPU needed)
+├── README.md             # This file (PL + EN)
+└── results/              # Experiment results + bash scripts + linear_probe.py
+    ├── eval_summary_best_hash.csv   # summary (mean/std/CI95 per configuration)
+    ├── eval_raw_best_hash.csv       # raw per-seed results
+    ├── dataset_report.txt           # RP2K dataset report
+    ├── linear_probe.py              # linear probe (teacher heads for KD)
+    ├── eval_rp2k.sh                 # encoder evaluation runner
+    └── bash/                        # 33 bash scripts: distill_*, eval_*, run_ablation
+```
+
+## Dataset
+
+**RP2K** (Retail Product Recognition Dataset) — fine-grained retail product
+classification. Deduplicated version:
+
+| Split | Classes | Images | Min/Max per class |
+|-------|---------|--------|-------------------|
+| train | 1076    | 101,915 | 46 / 109        |
+| val   | 1076    | 5,423   | 2 / 6           |
+| test  | 1076    | 5,423   | 2 / 6           |
+| **Total** | **1076** | **112,761** | —          |
+
+Data path (GPU machine): `/data/rp2k_no_duplicates_N_50_M_120`
+
+## Model architectures
+
+### Teacher: DINOv3 ViT-S
+- 12 transformer blocks, representation dimension: **384**
+- Projection head: 384 → 2048 → 2048 → **256**
+- Fine-tuned: last **4 blocks** (first 8 frozen)
+- Training: self-supervised DINO mechanism (EMA teacher–student)
+
+### Students: ResNet50 / MobileNetV3-Small
+- ResNet50: backbone feature dimension **2048**, projection 2048 → 4096 → **384**
+- MobileNetV3-Small: backbone feature dimension **576**, projection 576 → 1152 → **384**
+- Training: supervised (cross-entropy) + distillation (RSD / Hinton KD)
+
+## Key experiment configurations
+
+### Teacher fine-tuning (dino_finetune.py)
+
+| Parameter | Value |
+|-----------|-------|
+| Optimizer | AdamW, lr = 5·10⁻⁵, weight_decay = 10⁻⁵ |
+| Max epochs | 50 (early stopping, patience 10) |
+| Batch | 256 |
+| Global views | N_g = 2 (224×224) |
+| Local views | N_l = 6 (96×96) |
+| τ_t (DINO teacher) | 0.04 |
+| τ_s (DINO student) | 0.1 |
+| m_center | 0.9 |
+| m_EMA | 0.996 |
+| λ_reg (SIGReg/VICReg) | ∈ {10⁻⁴, 10⁻³, 10⁻², **10⁻¹**, 1} — best: 0.1 |
+| ArcFace: s / m | 30 / 0.5 |
+| Augmentation | rp2k (no strong color modification) |
+
+**Embedding regularizations studied during fine-tuning:**
+- **SIGReg** (SIGnature Regularization) — label-free, promotes isotropy
+- **VICReg** (Variance-Invariance-Covariance) — label-free; γ=1.0, μ=25.0, ν=1.0
+- **ArcFace** — supervised, angular margin m=0.5, scale s=30
+
+### Knowledge distillation (distill.py)
+
+| Parameter | Value |
+|-----------|-------|
+| Optimizer | AdamW, lr = 5·10⁻⁵, weight_decay = 10⁻⁵ |
+| Scheduler | CosineAnnealingLR (η_min = 10⁻⁶) |
+| Max epochs | 50 (early stopping, patience 10) |
+| Batch | 256 |
+| Train/val split | 80/20 (seed=42, stratified) from train/ folder |
+| Class fraction | 0.7 (753 of 1076 classes; 323 OOD classes) |
+| RSD: κ (kappa) | ∈ {1, 2, 4} |
+| Hinton KD: T | 4 |
+| Student λ_reg | ∈ {10⁻⁴, 10⁻³, 10⁻², 10⁻¹, 1} |
+| λ warmup | 10 epochs (linear) |
+| Augmentation | RandomResizedCrop(224, 0.5–1.0), Affine(±10°, translate 5%) |
+| Normalization | ImageNet (mean=[0.485,0.456,0.406], std=[0.229,0.224,0.225]) |
+
+**Distillation methods:**
+- **RSD** (Redundancy Suppression Loss) — feature distillation (cross-correlation)
+- **Hinton KD** — logit distillation (softmax with temperature T=4)
+
+### Evaluation (knn_probe_eval.py, student_eval.py)
+
+| Parameter | Value |
+|-----------|-------|
+| k-NN | k ∈ {1, 3, 5, 11, 21}, cosine similarity |
+| Linear probe | Adam, lr = 10⁻⁴, 100 epochs, batch 256 |
+| PCA-99% | components for 99% variance / dimension × 100% |
+| Test split | val + test → 60/40 support/query (seed=42) |
+| OOD mode | --ood 0.7 → evaluation on 323 unseen classes |
+| Unseen mode | --unseen → known/unknown classes 60/40 |
+
+## Key results
+
+### Teacher fine-tuning (Table 2 — all classes, λ_reg = 0.1)
+
+| Metric | Pretrained | No reg. | SIGReg | VICReg | ArcFace |
+|--------|-----------|---------|--------|--------|---------|
+| k-NN k=1 | 77.99% | 60.36% | **84.04%** | 71.62% | **97.10%** |
+| Top-1 | 85.35% | 24.29% | 92.91% | 89.92% | **97.46%** |
+| Top-5 | 96.68% | 44.62% | 98.52% | 97.89% | **99.37%** |
+| PCA-99% | 83.1% | 18.2% | 86.5% | 84.9% | **90.6%** |
+
+**Findings:** Fine-tuning without regularization leads to degradation (Top-1 drops
+from 85.35% to 24.29%). SIGReg is the best label-free method; ArcFace achieves the
+highest effectiveness by leveraging class labels.
+
+### Teacher fine-tuning (Table 4 — unseen classes, 30% of classes)
+
+| Metric | Pretrained | No reg. | SIGReg | VICReg | ArcFace |
+|--------|-----------|---------|--------|--------|---------|
+| k-NN k=1 | 71.29% | 51.17% | **83.46%** | 71.14% | **88.92%** |
+| Top-1 | 48.52% | 6.08% | 76.76% | 66.61% | **82.53%** |
+| Top-5 | 76.44% | 15.13% | 90.48% | 86.43% | **95.32%** |
+| Top-20 | 88.30% | 29.17% | 96.57% | 91.11% | **97.82%** |
+
+**Findings:** Representation degeneracy particularly limits generalization to new
+classes. SIGReg and ArcFace effectively counteract this phenomenon.
+
+### Distillation — ResNet50, all classes (Table 5, selected variants)
+
+| Variant | k-NN k=1 | Top-1 | PCA-99% |
+|---------|----------|-------|---------|
+| Supervised CNN (reference) | 88.33% | 79.21% | 67.8% |
+| RSD + SIGReg (backbone), λ=0.001 | 88.56% | 84.29% | 75.6% |
+| RSD + VICReg (proj), λ=0.001 | 89.06% | **86.24%** | 89.6% |
+| RSD with ArcFace teacher (proj), α=1 | **93.47%** | **92.82%** | **94.3%** |
+| KD baseline (backbone), α=1 | 89.94% | 83.57% | 79.2% |
+
+### Distillation — MobileNetV3-Small, all classes (Table 6, selected variants)
+
+| Variant | k-NN k=1 | Top-1 | PCA-99% |
+|---------|----------|-------|---------|
+| Supervised CNN (reference) | 81.94% | 74.04% | 82.6% |
+| RSD + VICReg (proj), λ=0.001 | 80.56% | **77.74%** | 86.7% |
+| RSD with ArcFace teacher (proj), α=1 | **82.08%** | 76.27% | 88.3% |
+
+### Distillation — unseen classes (Tables 7–8, ResNet50)
+
+| Variant | k-NN k=1 | Top-1 |
+|---------|----------|-------|
+| Supervised CNN (reference) | 77.38% | 47.89% |
+| RSD + SIGReg (proj), λ=0.001 | 75.20% | **55.85%** |
+| RSD with ArcFace teacher (proj), α=1 | **93.47%** | 92.82%* |
+
+*— values for all classes; for unseen classes ArcFace also dominates.
+
+## Key thesis findings
+
+1. **Embedding regularization during teacher fine-tuning** is essential — without it
+   the representation space degenerates (PCA-99% drops from 83.1% to 18.2%).
+
+2. **SIGReg** is the best label-free method during teacher fine-tuning
+   (Top-1: 92.91% vs VICReg 89.92%).
+
+3. **ArcFace** achieves the highest effectiveness by leveraging class labels
+   (Top-1: 97.46%), but is not a directly equivalent comparison to unsupervised
+   methods.
+
+4. **Student-side regularization** (VICReg) is more stable than SIGReg during
+   distillation — the opposite of the teacher fine-tuning case.
+
+5. **RSD** outperforms Hinton-style distillation in most scenarios, especially
+   for unseen classes.
+
+6. **The ArcFace teacher** is the most favorable knowledge source for both student
+   architectures (ResNet50 Top-1: 92.82%, MobileNetV3 Top-1: 76.27%).
+
+7. **Where regularization is applied** is crucial: improving the teacher's
+   representation (SIGReg/VICReg) does not directly translate into student gains —
+   regularizing the student's representation during distillation is more beneficial.
+
+## Methodological limitations
+
+- Experiments were not repeated across multiple initializations — no variance
+  estimates or formal statistical significance testing.
+- The random seed was not fixed globally for the training process (data and class
+  splits use fixed seed 42, but batch order and augmentations are random).
+- t-SNE and attention maps are qualitative tools and are not a standalone basis
+  for assessing representation quality.
+
+## Running the scripts
+
+Scripts require: PyTorch, torchvision, scikit-learn, mapminer (DINOv3),
+CUDA GPU. Example usage:
+
+```bash
+# Fine-tune DINOv3 with SIGReg
+python dino_finetune.py --reg_type sigreg --lambda_reg 0.1 --epochs 50
+
+# RSD distillation with ArcFace teacher
+python distill.py --teacher_model ../modele/best/encoder/best_encoder_arcface.pt \
+    --student_arch resnet50 --class_fraction 0.7 --distill_weight 1
+
+# Encoder evaluation (k-NN + probe)
+python knn_probe_eval.py -m ../modele/best/encoder/best_encoder_arcface.pt
+
+# Student evaluation (all classes)
+python student_eval.py --model ../modele/best/distill/best_resnet_arcface.pt \
+    --arch resnet50 --n_classes 753
+
+# Student evaluation (OOD classes)
+python student_eval.py --model ../modele/best/distill/best_resnet_arcface.pt \
+    --arch resnet50 --n_classes 753 --ood 0.7
+```
+
+## Verification tests
+
+```bash
+python test_repo_scripts.py          # full synthetic test suite
+python test_repo_scripts.py -k distill  # distillation tests only
+```
+
+Tests do not require mapminer or real data — they use FakeEncoder and FakeFolder
+mocking the mapminer/torchvision interfaces.
+
+## Fixed bugs and inconsistencies
+
+During repository preparation the following bugs were fixed:
+
+1. **distill.py — double normalization of teacher input:** images from
+   `train_transform` (already ImageNet-normalized) were cast to uint8 and
+   re-normalized via `encoder.normalize()`, quantizing and double-normalizing
+   the teacher features. Fixed: features are fed directly.
+
+2. **student_eval.py — data leakage in default mode:** the train/ 80/20 split
+   with seed=42 overlapped distill.py's internal split, so the evaluation set
+   contained the student's training data. Fixed: evaluation now runs on the
+   val/ + test/ folders (which the student never saw).
+
+3. **student_eval.py — hardcoded 753 classes:** the --ood mode ignored
+   --n_classes and used a rigid value of 753. Fixed: --n_classes is required
+   in --ood mode, with a clear error message.
+
+4. **knn_probe_eval.py — inconsistent probe learning rate:** default probe_lr = 10⁻²
+   differed from the 10⁻⁴ used in linear_probe.py (the script generating the
+   teacher linear heads). Fixed: consistent 10⁻⁴.
+
+5. **dino_finetune.py — missing seeding:** --seed was not supported for batch
+   order and weight initialization. Fixed: --seed added (default 42).
+
+6. **Missing stratification guards:** train_test_split with stratify=... crashes
+   on classes with <2 samples. Fixed: automatic fallback to unstratified split
+   in student_eval.py (OOD, unseen, default modes).
+
+7. **distill.py — teacher head shape validation:** no check whether --teacher_head
+   matches the full class set shape. Fixed: clear error message on dimension
+   mismatch.
+
+## License and citation
+
+Master's thesis, Warsaw University of Technology, 2026.
+Supervisor: Dr. Eng. Grzegorz Sarwas.
