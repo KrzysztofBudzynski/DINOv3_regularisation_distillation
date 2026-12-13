@@ -244,39 +244,6 @@ python test_repo_scripts.py -k distill  # tylko testy destylacji
 Testy nie wymagają mapminer ani prawdziwych danych — używają FakeEncoder
 i FakeFolder imitujących interfejsy mapminer/torchvision.
 
-## Poprawione błędy i niespójności
-
-W trakcie przygotowywania repozytorium naprawiono następujące błędy:
-
-1. **distill.py — podwójna normalizacja wejścia nauczyciela:** obrazy z
-   `train_transform` (już po normalizacji ImageNet) były rzucane na uint8 i
-   ponownie normalizowane przez `encoder.normalize()`, co kwantyzowało i
-   dwukrotnie normalizowało cechę. Naprawione: cechy podawane bezpośrednio.
-
-2. **student_eval.py — wyciek danych w trybie domyślnym:** podział train/ 80/20
-   z seed=42 nakładał się z wewnętrznym podziałem distill.py, przez co zbiór
-   ewaluacyjny zawierał dane treningowe ucznia. Naprawione: ewaluacja na
-   folderach val/ + test/ (których uczeń nie widział).
-
-3. **student_eval.py — hardcoded 753 klas:** tryb --ood ignorował --n_classes
-   i używał sztywnej wartości 753. Naprawione: --n_classes jest wymagane w
-   trybie --ood, z jasnym komunikatem błędu.
-
-4. **knn_probe_eval.py — niespójny lr sondy liniowej:** domyślne probe_lr = 10⁻²
-   różniło się od wartości 10⁻⁴ użytej w linear_probe.py (skrypt generujący
-   głowy liniowe nauczyciela). Naprawione: spójne 10⁻⁴.
-
-5. **dino_finetune.py — brak seedowania:** nie obsługiwano --seed dla
-   kolejności batchy i inicjalizacji wag. Naprawione: dodano --seed (domyślnie 42).
-
-6. **Brak guardów stratyfikacji:** train_test_split z stratify=... wywraca się
-   przy klasach z <2 próbkami. Naprawione: automatyczny fallback do braku
-   stratyfikacji w student_eval.py (tryby OOD, unseen, domyślny).
-
-7. **distill.py — walidacja kształtu głowy nauczyciela:** brak kontrolowania,
-   czy --teacher_head ma zgodny kształt z pełnym zbiorem klas. Naprawione:
-   czytelny komunikat błędu przy niezgodności wymiarów.
-
 ## Licencja i cytowanie
 
 Praca magisterska, Warsaw University of Technology, 2026.
@@ -522,39 +489,6 @@ python test_repo_scripts.py -k distill  # distillation tests only
 
 Tests do not require mapminer or real data — they use FakeEncoder and FakeFolder
 mocking the mapminer/torchvision interfaces.
-
-## Fixed bugs and inconsistencies
-
-During repository preparation the following bugs were fixed:
-
-1. **distill.py — double normalization of teacher input:** images from
-   `train_transform` (already ImageNet-normalized) were cast to uint8 and
-   re-normalized via `encoder.normalize()`, quantizing and double-normalizing
-   the teacher features. Fixed: features are fed directly.
-
-2. **student_eval.py — data leakage in default mode:** the train/ 80/20 split
-   with seed=42 overlapped distill.py's internal split, so the evaluation set
-   contained the student's training data. Fixed: evaluation now runs on the
-   val/ + test/ folders (which the student never saw).
-
-3. **student_eval.py — hardcoded 753 classes:** the --ood mode ignored
-   --n_classes and used a rigid value of 753. Fixed: --n_classes is required
-   in --ood mode, with a clear error message.
-
-4. **knn_probe_eval.py — inconsistent probe learning rate:** default probe_lr = 10⁻²
-   differed from the 10⁻⁴ used in linear_probe.py (the script generating the
-   teacher linear heads). Fixed: consistent 10⁻⁴.
-
-5. **dino_finetune.py — missing seeding:** --seed was not supported for batch
-   order and weight initialization. Fixed: --seed added (default 42).
-
-6. **Missing stratification guards:** train_test_split with stratify=... crashes
-   on classes with <2 samples. Fixed: automatic fallback to unstratified split
-   in student_eval.py (OOD, unseen, default modes).
-
-7. **distill.py — teacher head shape validation:** no check whether --teacher_head
-   matches the full class set shape. Fixed: clear error message on dimension
-   mismatch.
 
 ## License and citation
 
