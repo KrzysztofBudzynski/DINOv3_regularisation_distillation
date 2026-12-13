@@ -1,0 +1,5 @@
+#python distill.py --student_arch mobilenetv3 --teacher_model ../modele/best/encoder/best_encoder_dino_ft_proj_sigreg_embedding_cls0.70_ft4_lr5e-05_lam0.1.pt --teacher_head ../modele/lp/best_linear_probe_sigreg_cls07_head_unseen.pt --class_fraction 0.7 --output_dir ../modele/best/distill/ --device cuda:0 --patience 15 --tag mobilenet_tsigregdw0kd1_cls07 --distill_weight 0
+
+python distill.py --student_arch mobilenetv3 --teacher_model ../modele/best/encoder/best_encoder_dino_ft_proj_vicreg_embedding_g1.0_mu25.0_nu1.0_cls0.70_ft4_lr5e-05_lam0.1.pt --teacher_head ../modele/lp/best_linear_probe_vicreg_cls07_head_unseen.pt --class_fraction 0.7 --output_dir ../modele/best/distill/ --device cuda:0 --patience 15 --distill_weight 0 --tag mobilenet_tvicregdw0kd1_cls07
+
+#python distill.py --student_arch mobilenetv3 --teacher_head ../modele/lp/best_linear_probe_baseline_cls07_head_unseen.pt --class_fraction 0.7 --output_dir ../modele/best/distill/ --device cuda:0 --patience 15 --distill_weight 0 --tag mobilenet_tbaselinedw0kd1_cls07

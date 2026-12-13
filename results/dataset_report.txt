@@ -1,0 +1,81 @@
+
+======================================================================
+1. ROZMIAR ZBIORU DANYCH
+======================================================================
+Katalog danych: /data/products-10k_reduced/
+Folder val/ obecny na dysku: True
+Liczba klas (train): 1229
+Liczba klas (test):  1229
+Liczba klas (val):   1229
+
+Zbiory klas train/test identyczne (ta sama lista, ta sama kolejność): True
+Zbiory klas train/val identyczne (ta sama lista, ta sama kolejność): True
+
+Liczba obrazów (train): 37158
+Liczba obrazów (val):   6145
+Liczba obrazów (test):  6145
+Liczba obrazów łącznie: 49448
+
+Obrazów na klasę (train): min=21, mediana=29.0, średnia=30.2, max=75
+Obrazów na klasę (val):   min=5, mediana=5.0, średnia=5.0, max=5
+Obrazów na klasę (test):  min=5, mediana=5.0, średnia=5.0, max=5
+
+UWAGA -- ISTOTNE ROZRÓŻNIENIE: ten folder val/ na dysku jest OSOBNYM bytem od 'zbioru walidacyjnego' tworzonego doraźnie przez encoder_eval.py/student_eval.py w sekcji 3 poniżej (tam 'val'/'query' to podzbiór wydzielony z train/ przez train_test_split, nie ten folder). Żaden z dostarczonych skryptów ewaluacyjnych nie odwołuje się do folderu val/ -- jeśli jest on faktycznie wykorzystywany (np. jako kryterium wczesnego zatrzymania w dino_finetune.py/distill.py, zgodnie z opisem 'zbioru walidacyjnego' w rozdziałach ssl_ft/destylacja), wymaga to osobnego udokumentowania na podstawie tamtych skryptów -- nie są one częścią tego raportu.
+
+======================================================================
+2. PODZIAŁ KLAS: WIDZIANE (class_fraction) / NIEWIDZIANE (dopełnienie)
+======================================================================
+Logika odtworzona 1:1 z encoder_eval.py (`_select_classes`) oraz z bloku `--ood` w student_eval.py -- obie funkcje niezależnie implementują tę samą operację: posortowana alfabetycznie lista klas z folderu train/, `np.random.default_rng(seed)`, losowanie BEZ ZWRACANIA `n = round(N * class_fraction)` klas. Ponieważ RNG jest deterministyczny względem ziarna i wejścia, obie ścieżki kodu -- mimo że napisane osobno w dwóch różnych skryptach -- muszą dać identyczny wynik; sprawdzamy to poniżej zamiast tylko zakładać.
+
+Klasy 'widziane' wg encoder_eval.py:      860
+Klasy 'widziane' wg student_eval.py --ood: 860
+Klasy 'niewidziane' (dopełnienie), obie ścieżki kodu identyczne: True
+
+class_fraction = 0.7 | seed = 42
+Klas widzianych (użytych w treningu):     860 / 1229 (70.0%)
+Klas niewidzianych (OOD, dopełnienie):     369 / 1229 (30.0%)
+
+Przykładowe klasy widziane   (pierwsze 5): ['1581', '1810', '1838', '1919', '1958']
+Przykładowe klasy niewidziane (pierwsze 5): ['1031', '1107', '1537', '1582', '1879']
+
+Obrazów w train należących do klas widzianych:     26073
+Obrazów w train należących do klas niewidzianych:   11085
+Obrazów w val należących do klas widzianych:       4300
+Obrazów w val należących do klas niewidzianych:    1845
+Obrazów w test należących do klas widzianych:       4300
+Obrazów w test należących do klas niewidzianych:    1845
+
+======================================================================
+3. ZBIORY REFERENCYJNE (SUPPORT) I ZAPYTAŃ (QUERY) DLA KNN / SONDY LINIOWEJ
+======================================================================
+Odtworzone dokładnie wg trzech trybów zaimplementowanych w student_eval.py:
+  - standardowy: 80/20 stratyfikowany podział folderu train/ (wszystkie klasy)
+  - --unseen:    20% folderu train/ (stratyfikowane, odłożone) + cały folder test/,
+                 połączone i ponownie podzielone 60/40 (stratyfikowane) na support/query
+  - --ood:       wyłącznie próbki testowe z klas niewidzianych (patrz sekcja 2),
+                 etykiety gęsto przemapowane na 0..n-1, podział 60/40 (stratyfikowane)
+Wszystkie podziały: `train_test_split(..., stratify=..., random_state=42)`.
+
+[standardowy] Train: 29726 obrazów | Val: 7432 obrazów | Klas: 1229
+[--unseen]     Źródło: 20% train/ (n=7432) + cały test/ (n=6145) = 13577 obrazów, 1229 klas
+               Support: 8146 | Query: 5431
+[--ood]        Źródło: wyłącznie test/, próbki z 369 klas niewidzianych = 1845 obrazów (średnio 5.0 obr./klasę)
+               Support: 1107 | Query: 738
+
+======================================================================
+4. PODSUMOWANIE UDZIAŁU PRÓBEK (POZIOM EWALUACJI)
+======================================================================
+Uwaga: poniższe dotyczy WYŁĄCZNIE podziałów używanych w encoder_eval.py / student_eval.py (etap ewaluacji metryk). Nie obejmuje podziału danych użytego wewnątrz treningu SSL nauczyciela (dino_finetune.py) ani treningu ucznia (distill.py) -- te skrypty nie były dostarczone do tego raportu.
+
+Pełny zbiór:                 1229 klas, 49448 obrazów (37158 train + 6145 val + 6145 test)
+Podział klas (seed=42, class_fraction=0.7): 860 widzianych / 369 niewidzianych
+
+Tryb ewaluacji  Źródło danych                            Support     Query
+--------------------------------------------------------------------------
+standardowy     train/ (80/20)                             29726      7432
+--unseen        20% train/ + test/ (60/40)                  8146      5431
+--ood           test/, tylko klasy niewidziane (60/40)      1107       738
+
+UWAGA: żaden z trzech powyższych trybów NIE wykorzystuje folderu val/ (6145 obrazów) -- w encoder_eval.py/student_eval.py jest on po prostu nieużywany; wszystkie ich wewnętrzne podziały budowane są z train/ i test/.
+
+Raport zapisano do: /home/budzynsk/skrypty/dataset_report.txt
